@@ -147,9 +147,12 @@
           <button class="btn btn-outline-success btn-sm ripple" id="btnAbonoCreditoPOS">
             <i class="fas fa-money-bill-wave me-1"></i> Abonar al Crédito
           </button>
-          <button class="btn btn-outline-info btn-sm ripple" id="btnPromocionesPOS">
-            <i class="fas fa-percent me-1"></i> Promociones
-          </button>
+           <button class="btn btn-outline-info btn-sm ripple" id="btnPromocionesPOS">
+             <i class="fas fa-percent me-1"></i> Promociones
+           </button>
+           <button class="btn btn-outline-primary btn-sm ripple" id="btnLavanderiaPOS">
+             <i class="fas fa-soap me-1"></i> Lavander&iacute;a
+           </button>
           <button class="btn btn-outline-secondary btn-sm ripple" id="btnVentaRapidaPOS">
             <i class="fas fa-bolt me-1"></i> Venta R&aacute;pida
           </button>
@@ -161,6 +164,13 @@
     </div>
   </div>
 </div>
+
+<div class="modal fade" id="posLavanderiaModal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content border-0 shadow"><div class="modal-header border-0"><h5 class="modal-title fw-bold"><i class="fas fa-soap me-2"></i>Lavander&iacute;a</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body">
+    <div class="row g-3"><div class="col-lg-7"><div class="panel-card p-3"><h6 class="fw-bold">Nueva orden</h6><div class="row g-2"><div class="col-md-7"><label class="form-label small">Cliente</label><div class="form-control form-control-sm bg-light" id="lavadoPOSCliente">Cliente seleccionado</div></div><div class="col-md-5"><label class="form-label small">Lista de precio</label><select class="form-select form-select-sm" id="lavadoPOSPrecio"><option value="1">Precio p&uacute;blico</option><option value="2">Precio privado</option><option value="3">Precio mayoreo</option></select></div><div class="col-md-7"><label class="form-label small">Fecha de entrega</label><input type="date" class="form-control form-control-sm" id="lavadoPOSFecha"></div><div class="col-md-5"><label class="form-label small">Hora</label><input type="time" class="form-control form-control-sm" id="lavadoPOSHora" value="12:00"></div><div class="col-12"><label class="form-label small">Observaciones</label><textarea class="form-control form-control-sm" id="lavadoPOSObs" rows="2"></textarea></div></div><hr><div class="d-flex justify-content-between"><h6 class="small fw-bold">Prendas</h6><button class="btn btn-sm btn-outline-primary" id="btnAgregarLavadoPOS"><i class="fas fa-plus"></i></button></div><div id="lavadoPOSPrendas"></div><div class="text-end fw-bold mt-2">Total: <span id="lavadoPOSTotal">$0.00</span></div><button class="btn btn-primary w-100 mt-3" id="btnGuardarLavadoPOS"><i class="fas fa-check me-1"></i>Asignar orden e imprimir etiquetas</button></div></div><div class="col-lg-5"><div class="panel-card p-3"><div class="d-flex justify-content-between align-items-center"><h6 class="fw-bold mb-0">Pendientes de cobro</h6><button class="btn btn-sm btn-outline-secondary" id="btnActualizarLavadoCobros"><i class="fas fa-sync"></i></button></div><div id="lavadoPOSPendientes" class="mt-2"><div class="text-muted small">Cargando...</div></div></div></div></div>
+  </div></div></div>
+</div>
+<div class="modal fade" id="posLavadoCobroModal" tabindex="-1"><div class="modal-dialog modal-sm modal-dialog-centered"><div class="modal-content border-0 shadow"><div class="modal-header border-0"><h5 class="modal-title">Cobrar lavander&iacute;a</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="text-center mb-3"><small class="text-muted" id="lavadoCobroFolio"></small><h3 id="lavadoCobroTotal">$0.00</h3></div><label class="form-label small">Tipo de pago</label><select class="form-select form-select-sm mb-2" id="lavadoCobroTipoPago"></select><label class="form-label small">Monto</label><input type="number" step="0.01" min="0" class="form-control" id="lavadoCobroMonto"></div><div class="modal-footer border-0"><button class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-success" id="btnConfirmarLavadoCobro">Cobrar</button></div></div></div></div>
 
 <div class="modal fade" id="posCobroModal" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered modal-lg">

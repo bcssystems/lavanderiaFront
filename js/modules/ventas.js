@@ -143,6 +143,12 @@ function bindEvents() {
   document.getElementById('btnRealizarVentaRapidaPOS')?.addEventListener('click', realizarVentaRapida);
   document.getElementById('btnAbandonarCaja')?.addEventListener('click', abandonarCaja);
   document.getElementById('btnPromocionesPOS')?.addEventListener('click', abrirPromocionesModal);
+  document.getElementById('btnLavanderiaPOS')?.addEventListener('click', abrirLavanderiaPOS);
+  document.getElementById('btnAgregarLavadoPOS')?.addEventListener('click', () => agregarFilaLavadoPOS());
+  document.getElementById('btnGuardarLavadoPOS')?.addEventListener('click', guardarLavadoPOS);
+  document.getElementById('btnActualizarLavadoCobros')?.addEventListener('click', cargarPendientesLavadoPOS);
+  document.getElementById('btnConfirmarLavadoCobro')?.addEventListener('click', confirmarCobroLavadoPOS);
+  document.getElementById('lavadoPOSPrecio')?.addEventListener('change', actualizarTotalLavadoPOS);
 
   document.getElementById('btnVerInventario')?.addEventListener('click', () => {
     const input = document.getElementById('posProductSearch');
@@ -2146,6 +2152,77 @@ async function abrirCancelarVentaModal() {
 
   new bootstrap.Modal(document.getElementById('posCancelarModal')).show();
 }
+
+async function abrirLavanderiaPOS() {
+  if (!state.caja) { Utils.showToast('Primero abre una caja', 'warning'); return; }
+  const clienteId = parseInt(document.getElementById('posCliente')?.value) || 0;
+  const cliente = state.clientes.find(c => c.idCliente === clienteId);
+  if (!cliente) { Utils.showToast('Selecciona un cliente para registrar la orden', 'warning'); return; }
+  document.getElementById('lavadoPOSCliente').textContent = [cliente.nombre, cliente.apellidoPaterno, cliente.apellidoMaterno].filter(Boolean).join(' ');
+  const precio = parseInt(document.getElementById('precioSelector')?.value || '1');
+  document.getElementById('lavadoPOSPrecio').value = precio > 3 ? '1' : String(precio);
+  document.getElementById('lavadoPOSFecha').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('lavadoPOSHora').value = '12:00';
+  document.getElementById('lavadoPOSObs').value = '';
+  document.getElementById('lavadoPOSPrendas').innerHTML = '';
+  try {
+    state.lavadoServicios = await API.get('/servicios?activos=true') || [];
+    agregarFilaLavadoPOS();
+    await cargarPendientesLavadoPOS();
+    new bootstrap.Modal(document.getElementById('posLavanderiaModal')).show();
+  } catch (e) { Utils.showToast(e.message, 'error'); }
+}
+
+function agregarFilaLavadoPOS(data = {}) {
+  const servicios = state.lavadoServicios || [];
+  const row = document.createElement('div');
+  row.className = 'lavado-pos-row row g-1 align-items-center mb-1';
+  row.innerHTML = `<div class="col-4"><input class="form-control form-control-sm lpos-tipo" placeholder="Prenda" value="${Utils.esc(data.tipoPrenda || '')}"></div><div class="col-4"><select class="form-select form-select-sm lpos-servicio">${servicios.map(s => `<option value="${s.idServicio}" data-p="${s.precioPublico}" data-v="${s.precioPrivado}" data-m="${s.precioMayoreo}" ${String(s.idServicio) === String(data.idServicio || '') ? 'selected' : ''}>${Utils.esc(s.nombre)}</option>`).join('')}</select></div><div class="col-3"><input class="form-control form-control-sm lpos-desc" placeholder="Descripción / color" value="${Utils.esc(data.descripcion || '')}"></div><div class="col-1"><button type="button" class="btn btn-sm btn-outline-danger lpos-quitar"><i class="fas fa-times"></i></button></div>`;
+  row.querySelector('.lpos-quitar').onclick = () => { row.remove(); actualizarTotalLavadoPOS(); };
+  row.querySelector('.lpos-servicio').onchange = actualizarTotalLavadoPOS;
+  document.getElementById('lavadoPOSPrendas').appendChild(row);
+  actualizarTotalLavadoPOS();
+}
+
+function actualizarTotalLavadoPOS() {
+  const tipo = parseInt(document.getElementById('lavadoPOSPrecio')?.value || '1');
+  const key = tipo === 1 ? 'p' : tipo === 2 ? 'v' : 'm';
+  let total = 0;
+  document.querySelectorAll('#lavadoPOSPrendas .lpos-servicio').forEach(s => total += parseFloat(s.selectedOptions[0]?.dataset[key] || 0));
+  const el = document.getElementById('lavadoPOSTotal'); if (el) el.textContent = Utils.formatMonto(total);
+}
+
+async function guardarLavadoPOS() {
+  const clienteId = parseInt(document.getElementById('posCliente')?.value) || 0;
+  const rows = [...document.querySelectorAll('#lavadoPOSPrendas .lavado-pos-row')];
+  const prendas = rows.map(row => ({ idServicio: parseInt(row.querySelector('.lpos-servicio').value), tipoPrenda: row.querySelector('.lpos-tipo').value.trim(), descripcion: row.querySelector('.lpos-desc').value.trim(), color: '', observaciones: '' }));
+  if (!clienteId || !prendas.length || prendas.some(p => !p.tipoPrenda)) { Utils.showToast('Selecciona cliente y completa las prendas', 'warning'); return; }
+  const data = { idCliente: clienteId, tipoPrecio: parseInt(document.getElementById('lavadoPOSPrecio').value), fechaEntrega: document.getElementById('lavadoPOSFecha').value, horaEntrega: document.getElementById('lavadoPOSHora').value, observaciones: document.getElementById('lavadoPOSObs').value.trim(), prendas };
+  try { const order = await API.post('/lavanderia/ordenes', data); Utils.showToast('Orden asignada correctamente', 'success'); imprimirEtiquetasLavadoPOS(order); document.getElementById('lavadoPOSPrendas').innerHTML = ''; agregarFilaLavadoPOS(); await cargarPendientesLavadoPOS(); } catch (e) { Utils.showToast(e.message, 'error'); }
+}
+
+async function cargarPendientesLavadoPOS() {
+  const target = document.getElementById('lavadoPOSPendientes'); if (!target) return;
+  try { state.lavadoPendientes = await API.get('/lavanderia/ordenes/pendientes-cobro') || []; target.innerHTML = state.lavadoPendientes.length ? state.lavadoPendientes.map(o => `<div class="border rounded p-2 mb-2"><div class="d-flex justify-content-between"><strong>${Utils.esc(o.folio)}</strong><span>${Utils.formatMonto(o.total)}</span></div><div class="small text-muted">${Utils.esc(o.clienteNombre)} · entrega ${o.fechaEntrega} ${o.horaEntrega}</div><button class="btn btn-success btn-sm w-100 mt-2 lpos-cobrar" data-id="${o.idOrden}">Cobrar</button></div>`).join('') : '<div class="text-muted small py-3">No hay órdenes pendientes de cobro</div>'; target.querySelectorAll('.lpos-cobrar').forEach(b => b.onclick = () => abrirCobroLavadoPOS(parseInt(b.dataset.id))); } catch (e) { target.innerHTML = '<div class="text-danger small">No se pudieron cargar las órdenes</div>'; }
+}
+
+async function abrirCobroLavadoPOS(id) {
+  const order = (state.lavadoPendientes || []).find(o => o.idOrden === id); if (!order) return;
+  state.lavadoCobroOrder = order;
+  document.getElementById('lavadoCobroFolio').textContent = order.folio + ' · ' + order.clienteNombre;
+  document.getElementById('lavadoCobroTotal').textContent = Utils.formatMonto(order.total);
+  document.getElementById('lavadoCobroMonto').value = Number(order.total).toFixed(2);
+  try { const tipos = await API.get('/tipos-pago') || []; document.getElementById('lavadoCobroTipoPago').innerHTML = tipos.filter(t => t.activo !== false).map(t => `<option value="${t.idTipoPago}">${Utils.esc(t.nombre)}</option>`).join(''); } catch (e) { Utils.showToast(e.message, 'error'); return; }
+  new bootstrap.Modal(document.getElementById('posLavadoCobroModal')).show();
+}
+
+async function confirmarCobroLavadoPOS() {
+  const order = state.lavadoCobroOrder; if (!order) return;
+  const monto = parseFloat(document.getElementById('lavadoCobroMonto').value); if (!Number.isFinite(monto) || Math.abs(monto - order.total) > .01) { Utils.showToast('El pago debe cubrir el total exacto de la orden', 'warning'); return; }
+  try { await API.post('/lavanderia/ordenes/' + order.idOrden + '/cobrar', { idCaja: state.caja.idCaja, pagos: [{ idTipoPago: parseInt(document.getElementById('lavadoCobroTipoPago').value), monto, referencia: null }] }); bootstrap.Modal.getInstance(document.getElementById('posLavadoCobroModal'))?.hide(); Utils.showToast('Orden cobrada correctamente', 'success'); cargarPendientesLavadoPOS(); } catch (e) { Utils.showToast(e.message, 'error'); }
+}
+
+function imprimirEtiquetasLavadoPOS(order) { const w = window.open('', '_blank', 'width=420,height=700'); if (!w) return; w.document.write(`<html><head><title>${order.folio}</title><style>@page{size:80mm auto;margin:3mm}body{font-family:Arial;width:74mm;font-size:11px}.c{text-align:center}.line{border-top:1px dashed #000;margin:5px 0;padding-top:5px}.item{margin:7px 0}.small{font-size:9px}</style></head><body>${(order.prendas || []).map((p, i) => `<div class="c"><b>LAVANDERÍA</b><br>${order.folio}<br><b>${Utils.esc(order.clienteNombre)}</b></div><div class="line item"><b>Prenda ${i + 1} · ID ${p.idPrenda}</b><br>${Utils.esc(p.tipoPrenda)}<br>${Utils.esc(p.servicioNombre)}<br>${Utils.esc(p.descripcion || '')}<br>Entrega: ${order.fechaEntrega} ${order.horaEntrega}</div>`).join('')}<div class="c small">Total: ${Utils.formatMonto(order.total)}</div><script>window.onload=()=>{window.print();setTimeout(()=>window.close(),500)};</script></body></html>`); w.document.close(); }
 
 async function cancelarAbonoPOS(idMovimiento) {
   const movimiento = state.cancelarAbonos.find(m => m.idMovimientoCaja === idMovimiento);
